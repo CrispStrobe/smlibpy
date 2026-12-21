@@ -588,6 +588,12 @@ public:
         m_sMapEdgeIndex_RadialEUIndices.clear();
     }
 
+    void ClearSourceDedupMaps()
+    {
+        m_sMapSourceVertex_VertexIndex.clear();
+        m_sMapSourceEdge_EdgeIndex.clear();
+    }
+
     bool TryGetEdgeIndexForSourceEdge(SourceObjectId uiSourceEdgeId, uint32_t& rEdgeIndex) const
     {
         const auto sEdgeIter = m_sMapSourceEdge_EdgeIndex.find(uiSourceEdgeId);

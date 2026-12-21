@@ -376,23 +376,44 @@ Value make_brep_dump(const SmBrep* brep, bool geometry)
     for (ULONG i = 0; i < vertices.GetSize(); ++i)
         vlist.push(val(xyz(vertices[i]->GetPoint())));
 
+    auto vertex_index = [&](SmVertex* v) -> Value {
+        if (!v)
+            return Value();
+        auto it = vidx.find(v);
+        if (it != vidx.end())
+            return val(it->second);
+        size_t id = vidx.size();
+        vidx[v] = id;
+        vlist.push(val(xyz(v->GetPoint())));
+        return val(id);
+    };
+
     Value elist = Value::make_list();
-    for (ULONG i = 0; i < edges.GetSize(); ++i)
-    {
-        SmEdge* e = edges[i];
+    auto push_edge = [&](SmEdge* e) -> size_t {
+        size_t id = eidx.size();
+        eidx[e] = id;
         Value ed = Value::dict();
         SmExtent1d ivl = e->GetInterval();
         ed.set("interval", val(tup(ivl.GetMin(), ivl.GetMax())));
-        SmVertex* v0 = e->GetStartVertex();
-        SmVertex* v1 = e->GetEndVertex();
-        ed.set("v0", val(v0 ? val(vidx.at(v0)) : Value()));
-        ed.set("v1", val(v1 ? val(vidx.at(v1)) : Value()));
+        ed.set("v0", vertex_index(e->GetStartVertex()));
+        ed.set("v1", vertex_index(e->GetEndVertex()));
         if (geometry)
             ed.set("curve", val(make_curve_data(e->GetCurve(), true)));
         else
             ed.set("kind", val(curve_kind_name(e->GetCurve())));
         elist.push(val(ed));
-    }
+        return id;
+    };
+    eidx.clear();
+    for (ULONG i = 0; i < edges.GetSize(); ++i)
+        push_edge(edges[i]);
+
+    auto edge_index = [&](SmEdge* e) -> size_t {
+        auto it = eidx.find(e);
+        if (it != eidx.end())
+            return it->second;
+        return push_edge(e);
+    };
 
     // Shells are reached through regions; number them in region order.
     std::unordered_map<const SmShell*, size_t> sidx;
@@ -431,7 +452,7 @@ Value make_brep_dump(const SmBrep* brep, bool geometry)
             if (lu->IsVertexLoopuse())
             {
                 SmVertexuse* vu = lu->GetVertexuse();
-                ld.set("vertex", val(vu ? val(vidx.at(vu->GetVertex())) : Value()));
+                ld.set("vertex", vu ? vertex_index(vu->GetVertex()) : Value());
                 ld.set("edges", Value::make_list());
             }
             else
@@ -440,7 +461,7 @@ Value make_brep_dump(const SmBrep* brep, bool geometry)
                 lu->GetEdgeuses(eus);
                 Value items = Value::make_list();
                 for (ULONG k = 0; k < eus.GetSize(); ++k)
-                    items.push(val(tup(eidx.at(eus[k]->GetEdge()), eus[k]->GetOrientation() == SM_OT_SAME)));
+                    items.push(val(tup(edge_index(eus[k]->GetEdge()), eus[k]->GetOrientation() == SM_OT_SAME)));
                 ld.set("edges", val(items));
                 ld.set("vertex", Value());
             }

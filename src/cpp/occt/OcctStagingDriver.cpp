@@ -2151,6 +2151,12 @@ bool OcctStagingDriver::Run(std::string& rError)
 
 bool OcctStagingDriver::DriveSolid(const OcctFileSource::Solid& rSolid, std::string& rError)
 {
+    // Each solid / shell / face component is staged as its own connected component (connex).
+    // Isolate source vertex/edge dedup maps per component so shared faces/edges in OCCT
+    // CompSolids or Compounds do not create cross-component non-manifold radial edgeuses.
+    m_mEdgeIndexByKey.clear();
+    m_mVertexIndexByKey.clear();
+    m_rState.ClearSourceDedupMaps();
     m_uiConnexCount++;
     MakeTopologyBuilder().BeginStagedConnectedComponentTopology();
 
